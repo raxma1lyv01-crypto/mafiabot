@@ -1,0 +1,2363 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAFIYA CLUB — THE CITY NEVER SLEEPS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          },
+          colors: {
+            noir: {
+              950: '#05070d',
+              900: '#0a0f1c',
+              800: '#111827',
+              700: '#1f2937'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #05070d;
+      color: #f8fafc;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    button,
+    input,
+    select {
+      touch-action: manipulation;
+    }
+
+    .noir-bg {
+      background:
+        radial-gradient(circle at 18% 12%, rgba(225, 29, 72, 0.14), transparent 36%),
+        radial-gradient(circle at 82% 18%, rgba(56, 189, 248, 0.12), transparent 38%),
+        radial-gradient(circle at 50% 95%, rgba(139, 92, 246, 0.12), transparent 45%),
+        #05070d;
+    }
+
+    .noir-surface {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+    }
+
+    .btn-primary-noir {
+      background: linear-gradient(135deg, #e11d48 0%, #be123c 55%, #9f1239 100%);
+      box-shadow: 0 10px 24px rgba(225, 29, 72, 0.32);
+    }
+
+    .btn-primary-noir:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    @keyframes cigarSmoke {
+      0%, 100% {
+        transform: translateY(0) scale(1);
+        opacity: 0.72;
+      }
+      50% {
+        transform: translateY(-4px) scale(1.04);
+        opacity: 0.95;
+      }
+    }
+
+    .mafia-smoke {
+      animation: cigarSmoke 3.4s ease-in-out infinite;
+    }
+
+    .mafia-card-frame {
+      background:
+        radial-gradient(circle at 50% 22%, rgba(212, 175, 55, 0.22), transparent 58%),
+        radial-gradient(circle at 80% 78%, rgba(225, 29, 72, 0.22), transparent 55%),
+        linear-gradient(165deg, #0b0908 0%, #16110e 48%, #07080d 100%);
+      border: 1.5px solid rgba(212, 175, 55, 0.48);
+      box-shadow:
+        0 18px 42px rgba(0, 0, 0, 0.75),
+        inset 0 0 28px rgba(212, 175, 55, 0.12);
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="noir-bg text-slate-100 antialiased selection:bg-rose-500/30 selection:text-rose-200">
+  <!-- Ilova ildiz konteyneri -->
+  <div id="app" class="min-h-screen w-full flex flex-col"></div>
+
+  <!-- Toast xabarnoma konteyneri -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <script>
+    'use strict';
+
+    // =========================================================
+    // SUPABASE VA TELEGRAM KONFIGURATSIYASI
+    // =========================================================
+    const SUPABASE_URL = 'https://uiperpgzbxzahclmkhfq.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVpcGVycGd6Ynh6YWhjbG1raGZxIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NjI2NzI3MSwiZXhwIjoyMTExODQzMjcxfQ.PPfSfoNy3EGpunE1t7NDcEX_He0ZKDkqeepq1nfoy6o';
+    const SUPABASE_ROW_ID = 'main';
+    const STORAGE_KEY = 'mafiya_club_noir_state_v1';
+    const MIN_PLAYERS = 4;
+    const MAX_PLAYERS = 25;
+
+    function createSupabaseClientSafe() {
+      const hasValidConfig =
+        typeof SUPABASE_URL === 'string' &&
+        typeof SUPABASE_ANON_KEY === 'string' &&
+        SUPABASE_URL.startsWith('https://') &&
+        !SUPABASE_URL.includes('YOUR_PROJECT_REF') &&
+        SUPABASE_ANON_KEY.length > 20 &&
+        !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY');
+
+      if (!hasValidConfig || !window.supabase || typeof window.supabase.createClient !== 'function') {
+        return null;
+      }
+
+      try {
+        return window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      } catch (_err) {
+        return null;
+      }
+    }
+
+    const supabaseClient = createSupabaseClientSafe();
+    let isRemoteSyncing = false;
+    let remoteSaveTimer = null;
+    let lastSyncedStamp = 0;
+
+    const TelegramBridge = (() => {
+      function getWebApp() {
+        return window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      }
+
+      function init() {
+        const tg = getWebApp();
+        if (!tg) return;
+        try {
+          tg.ready();
+          tg.expand();
+          if (typeof tg.setHeaderColor === 'function') {
+            tg.setHeaderColor('#0a0f1c');
+          }
+          if (typeof tg.setBackgroundColor === 'function') {
+            tg.setBackgroundColor('#05070d');
+          }
+        } catch (_err) {
+          // Telegram muhiti cheklovlarini jim o'tkazib yuborish
+        }
+      }
+
+      function getTgUser() {
+        const tg = getWebApp();
+        const user = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
+        if (!user || !user.id) return null;
+        const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
+        return {
+          tgId: String(user.id),
+          name: (fullName || user.username || `O‘yinchi ${user.id}`).slice(0, 24)
+        };
+      }
+
+      function getStartRoomCode() {
+        const tg = getWebApp();
+        const tgStart = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param
+          ? String(tg.initDataUnsafe.start_param).trim().toUpperCase()
+          : '';
+        if (tgStart) return tgStart;
+
+        try {
+          const urlParams = new URLSearchParams(window.location.search);
+          const qRoom = String(urlParams.get('room') || '').trim().toUpperCase();
+          return qRoom;
+        } catch (_err) {
+          return '';
+        }
+      }
+
+      function sendDataToBot(payload) {
+        const tg = getWebApp();
+        if (!tg || typeof tg.sendData !== 'function') return false;
+        try {
+          tg.sendData(JSON.stringify(payload));
+          return true;
+        } catch (_err) {
+          return false;
+        }
+      }
+
+      return {
+        init,
+        getTgUser,
+        getStartRoomCode,
+        sendDataToBot
+      };
+    })();
+
+    // =========================================================
+    // AVTOMATIK ROLLAR TO'PLAMI (4–25 ISHTIROKCHI, BALANSLANGAN)
+    // =========================================================
+    function buildAutomaticRolePool(playerCount) {
+      const n = Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, Number(playerCount) || MIN_PLAYERS));
+      const pool = [];
+
+      const mafiaCount = n >= 21 ? 6 : n >= 17 ? 5 : n >= 13 ? 4 : n >= 9 ? 3 : n >= 6 ? 2 : 1;
+      for (let i = 0; i < mafiaCount; i++) {
+        if (i === 0) pool.push('don');
+        else if (i === 2 && n >= 9) pool.push('advokat');
+        else if (i === 4 && n >= 17) pool.push('xoin');
+        else pool.push('mafiya');
+      }
+
+      if (n >= 5) pool.push('komissar');
+      if (n >= 6) pool.push('shifokor');
+      if (n >= 8) pool.push('qoriqchi');
+      if (n >= 10) pool.push('serjant');
+      if (n >= 12) pool.push('ovchi');
+      if (n >= 14) pool.push('sudya');
+      if (n >= 16) pool.push('tergovchi');
+      if (n >= 19) pool.push('snayper');
+
+      if (n >= 9) pool.push('manyak');
+      if (n >= 15) pool.push('qaroqchi');
+      if (n >= 22) pool.push('aygunchi');
+
+      while (pool.length < n) {
+        pool.push('tinch_aholi');
+      }
+
+      return pool.slice(0, n);
+    }
+
+    function getRoleBalanceSummary(pool) {
+      let mafia = 0;
+      let town = 0;
+      let neutral = 0;
+      pool.forEach(rk => {
+        const team = (ROLE_CATALOG[rk] || ROLE_CATALOG.tinch_aholi).team;
+        if (team === 'mafia') mafia++;
+        else if (team === 'neutral') neutral++;
+        else town++;
+      });
+      return { mafia, town, neutral };
+    }
+
+    // =========================================================
+    // OVOZ TIZIMI (WEB AUDIO API)
+    // =========================================================
+    const AudioEngine = (() => {
+      let ctx = null;
+
+      function ensureContext() {
+        if (!state?.settings?.soundEnabled) return null;
+        try {
+          if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) ctx = new AudioCtx();
+          }
+          if (ctx && ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        } catch (_err) {
+          return null;
+        }
+      }
+
+      function playTone(freq = 520, duration = 0.09, type = 'sine', gainVal = 0.06) {
+        const audioCtx = ensureContext();
+        if (!audioCtx) return;
+        try {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (_err) {
+          // Ovoz xatolarini jim o'tkazib yuborish
+        }
+      }
+
+      return {
+        click: () => playTone(640, 0.055, 'triangle', 0.05),
+        success: () => {
+          playTone(587.33, 0.08, 'sine', 0.06);
+          setTimeout(() => playTone(880, 0.12, 'sine', 0.06), 75);
+        },
+        error: () => {
+          playTone(240, 0.11, 'sawtooth', 0.05);
+          setTimeout(() => playTone(185, 0.14, 'sawtooth', 0.05), 95);
+        }
+      };
+    })();
+
+    // =========================================================
+    // ROLLAR KATALOGI (24 ROL)
+    // =========================================================
+    const ROLE_CATALOG = {
+      don: { id: 'don', name: 'Don', team: 'mafia', emoji: '🕴️', shortDesc: 'Mafiya sardori. Kechasi qurbonni tanlaydi va Komissarni qidiradi.' },
+      mafiya: { id: 'mafiya', name: 'Mafiya', team: 'mafia', emoji: '🔫', shortDesc: 'Tungi hujum guruhi a’zosi. Shaharni ichkaridan zaiflashtiradi.' },
+      advokat: { id: 'advokat', name: 'Advokat', team: 'mafia', emoji: '💼', shortDesc: 'Tanlangan mafiya a’zosini kunduzgi tekshiruvda tinch ko‘rsatadi.' },
+      xoin: { id: 'xoin', name: 'Xoin', team: 'mafia', emoji: '🐍', shortDesc: 'Mafiya foydasiga o‘ynaydi, lekin mafiyaning o‘zi uni bilmasligi mumkin.' },
+      komissar: { id: 'komissar', name: 'Komissar', team: 'town', emoji: '🕵️', shortDesc: 'Har kecha bir o‘yinchining maqomini tekshiradi yoki o‘q uzadi.' },
+      shifokor: { id: 'shifokor', name: 'Shifokor', team: 'town', emoji: '🩺', shortDesc: 'Har kecha bir o‘yinchini (yoki o‘zini) tungi hujumdan davolaydi.' },
+      tinch_aholi: { id: 'tinch_aholi', name: 'Tinch aholi', team: 'town', emoji: '🧑', shortDesc: 'Kunduzgi muhokama va ovoz berish orqali shaharni himoya qiladi.' },
+      serjant: { id: 'serjant', name: 'Serjant', team: 'town', emoji: '👮', shortDesc: 'Komissarning sodiq yordamchisi, tekshiruv natijalarini biladi.' },
+      qoriqchi: { id: 'qo‘riqchi', name: 'Qo‘riqchi', team: 'town', emoji: '🛡️', shortDesc: 'Tanlangan shaxsni tungi hujumdan to‘sishga harakat qiladi.' },
+      lurop: { id: 'lurop', name: 'Lurop', team: 'town', emoji: '🔮', shortDesc: 'Kechasi o‘yinchi yonida kimlar bo‘lganini his qiladi.' },
+      alkash: { id: 'alkash', name: 'Alkash', team: 'town', emoji: '🍺', shortDesc: 'Har kecha ichib, ba’zi harakatlarga kechikishi mumkin.' },
+      sudya: { id: 'sudya', name: 'Sudya', team: 'town', emoji: '⚖️', shortDesc: 'Kunduzgi ovoz berishda hal qiluvchi ta’sirga ega.' },
+      ovchi: { id: 'ovchi', name: 'Ovchi', team: 'town', emoji: '🏹', shortDesc: 'Halok bo‘lsa, oxirgi zarba bilan bir kishini o‘zi bilan olib ketishi mumkin.' },
+      ruhoniy: { id: 'ruhoniy', name: 'Ruhoniy', team: 'town', emoji: '✝️', shortDesc: 'Shahar aholisiga ruhiy madad beradi.' },
+      snayper: { id: 'snayper', name: 'Snayper', team: 'town', emoji: '🎯', shortDesc: 'O‘yin davomida aniq nishonga o‘q uzish imkoniga ega.' },
+      tergovchi: { id: 'tergovchi', name: 'Tergovchi', team: 'town', emoji: '🔍', shortDesc: 'Shubhali izlar bo‘yicha ma’lumot to‘playdi.' },
+      buzgunchi: { id: 'buzg‘unchi', name: 'Buzg‘unchi', team: 'town', emoji: '💣', shortDesc: 'Raqib rejalarini chalg‘itadi.' },
+      kozok: { id: 'kozok', name: 'Kozok', team: 'town', emoji: '⚔️', shortDesc: 'Jasur va qat’iyatli shahar himoyachisi.' },
+      qaroqchi: { id: 'qaroqchi', name: 'Qaroqchi', team: 'neutral', emoji: '🏴‍☠️', shortDesc: 'Mustaqil o‘ynaydi, o‘z manfaatini ko‘zlaydi.' },
+      manyak: { id: 'manyak', name: 'Manyak', team: 'neutral', emoji: '🔪', shortDesc: 'Yakka o‘zi kechasi o‘lja tanlaydi va oxirigacha omon qolishga intiladi.' },
+      qotil: { id: 'qotil', name: 'Qotil', team: 'neutral', emoji: '🗡️', shortDesc: 'Mustaqil hujumchi, o‘z maqsadi uchun kurashadi.' },
+      aygunchi: { id: 'aygunchi', name: 'Ayg‘unchi', team: 'neutral', emoji: '🎭', shortDesc: 'Guruhlar orasida ma’lumot yig‘adi.' },
+      hazilkash: { id: 'hazilkash', name: 'Hazilkash', team: 'neutral', emoji: '🃏', shortDesc: 'O‘yin jarayonini qiziqarli va kutilmagan qiladi.' },
+      farishta: { id: 'farishta', name: 'Farishta', team: 'neutral', emoji: '👼', shortDesc: 'Maxsus shartni bajarsa g‘alaba qozonadi.' }
+    };
+
+    // =========================================================
+    // MAFIYA PERSONAJI UCHUN MAXSUS KARTA ARTWORKI
+    // =========================================================
+    function renderMafiyaSpecialArtwork(compact = false) {
+      return `
+        <svg viewBox="0 0 400 260" class="w-full ${compact ? 'h-44' : 'h-56 sm:h-64'} rounded-2xl block select-none" role="img" aria-label="Mafiya personaji maxsus kartasi">
+          <defs>
+            <linearGradient id="mafiaBgGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#17110c" />
+              <stop offset="50%" stop-color="#0d0b0c" />
+              <stop offset="100%" stop-color="#07080d" />
+            </linearGradient>
+            <linearGradient id="goldFoil" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#f7df8b" />
+              <stop offset="45%" stop-color="#d4af37" />
+              <stop offset="100%" stop-color="#8c681c" />
+            </linearGradient>
+            <radialGradient id="amberGlow" cx="50%" cy="28%" r="55%">
+              <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="suitGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1e222d" />
+              <stop offset="100%" stop-color="#090b10" />
+            </linearGradient>
+          </defs>
+
+          <rect width="400" height="260" rx="18" fill="url(#mafiaBgGrad)" />
+          <rect width="400" height="260" rx="18" fill="url(#amberGlow)" />
+
+          <g transform="translate(215, 16)">
+            <rect x="0" y="0" width="150" height="145" rx="8" fill="#0d0b0a" stroke="url(#goldFoil)" stroke-width="2" />
+            <rect x="6" y="6" width="138" height="133" rx="5" fill="none" stroke="url(#goldFoil)" stroke-width="0.8" stroke-dasharray="4 3" />
+            <path d="M48 44 L54 24 L67 36 L75 20 L83 36 L96 24 L102 44 Z" fill="url(#goldFoil)" />
+            <rect x="48" y="46" width="54" height="5" rx="2" fill="url(#goldFoil)" />
+            <circle cx="54" cy="22" r="2.2" fill="#fde68a" />
+            <circle cx="75" cy="18" r="2.6" fill="#fde68a" />
+            <circle cx="96" cy="22" r="2.2" fill="#fde68a" />
+            <text x="75" y="84" text-anchor="middle" fill="url(#goldFoil)" font-family="Georgia, serif" font-weight="900" font-size="31" letter-spacing="2">MAFIA</text>
+            <path d="M44 93 L75 101 L106 93 L75 97 Z" fill="url(#goldFoil)" opacity="0.85" />
+          </g>
+
+          <g opacity="0.72">
+            <circle cx="56" cy="66" r="15" fill="#d6b49c" />
+            <path d="M41 62 Q56 44 71 62 Z" fill="#111318" />
+            <rect x="44" y="63" width="10" height="5" rx="1.5" fill="#05070d" />
+            <rect x="58" y="63" width="10" height="5" rx="1.5" fill="#05070d" />
+            <path d="M22 145 Q28 94 56 90 Q84 94 90 145 Z" fill="#0d1017" />
+            <polygon points="50,91 62,91 56,112" fill="#e2e8f0" />
+            <polygon points="54,93 58,93 57,125 55,125" fill="#05070d" />
+
+            <circle cx="364" cy="76" r="14" fill="#cfa98e" />
+            <path d="M350 72 Q364 55 378 72 Z" fill="#111318" />
+            <rect x="352" y="73" width="9" height="4.5" rx="1.5" fill="#05070d" />
+            <rect x="366" y="73" width="9" height="4.5" rx="1.5" fill="#05070d" />
+            <path d="M332 155 Q338 104 364 100 Q390 104 396 155 Z" fill="#0d1017" />
+          </g>
+
+          <path d="M44 152 Q200 112 356 152 L374 256 L26 256 Z" fill="#24150e" stroke="#4a2c1d" stroke-width="2" />
+
+          <g>
+            <rect x="176" y="102" width="28" height="28" rx="8" fill="#cfa387" />
+            <path d="M166 64 C166 42, 214 42, 214 64 L212 94 C212 108, 198 116, 190 116 C182 116, 168 108, 168 94 Z" fill="#dfb59a" />
+            <path d="M169 88 C172 108, 208 108, 211 88 L208 98 C202 112, 178 112, 172 98 Z" fill="#231c18" opacity="0.65" />
+            <path d="M164 66 C162 40, 188 32, 208 40 C220 45, 218 62, 214 68 C208 54, 176 52, 164 66 Z" fill="#121316" />
+            <rect x="169" y="66" width="19" height="11" rx="3" fill="#05070d" stroke="#d4af37" stroke-width="0.9" />
+            <rect x="192" y="66" width="19" height="11" rx="3" fill="#05070d" stroke="#d4af37" stroke-width="0.9" />
+            <line x1="188" y1="69" x2="192" y2="69" stroke="#d4af37" stroke-width="1.2" />
+
+            <path d="M98 256 C104 166, 138 134, 190 132 C242 134, 276 166, 282 256 Z" fill="url(#suitGrad)" stroke="#2b3140" stroke-width="1.2" />
+            <polygon points="172,130 208,130 190,176" fill="#f8fafc" />
+            <polygon points="185,134 195,134 198,178 190,190 182,178" fill="#090b10" />
+            <polygon points="164,132 184,132 174,195 148,168" fill="#141821" />
+            <polygon points="216,132 196,132 206,195 232,168" fill="#141821" />
+
+            <polygon points="236,184 246,172 253,184 260,174 264,186" fill="#dc2626" />
+            <line x1="234" y1="186" x2="266" y2="186" stroke="#2d3446" stroke-width="2" />
+
+            <path d="M104 205 L126 136 L144 142 L134 212 Z" fill="#121620" />
+            <ellipse cx="135" cy="132" rx="11" ry="9" fill="#dfb59a" />
+            <g transform="translate(132, 118) rotate(-42)">
+              <rect x="0" y="0" width="34" height="5.5" rx="2.5" fill="#6b3e26" />
+              <circle cx="34" cy="2.75" r="2.6" fill="#fb923c" />
+              <circle cx="34" cy="2.75" r="1.4" fill="#fef08a" />
+            </g>
+            <path class="mafia-smoke" d="M154 96 C148 80, 166 72, 155 56 C146 42, 165 30, 156 16" fill="none" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round" opacity="0.7" />
+            <path class="mafia-smoke" d="M160 94 C168 78, 152 66, 164 50" fill="none" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round" opacity="0.5" />
+
+            <ellipse cx="322" cy="214" rx="15" ry="11" fill="#cfa387" />
+            <rect x="307" y="203" width="14" height="10" rx="3" fill="#090b10" stroke="url(#goldFoil)" stroke-width="2" />
+          </g>
+
+          <g transform="translate(38, 198)">
+            <rect x="0" y="0" width="46" height="44" rx="4" fill="rgba(226, 232, 240, 0.14)" stroke="rgba(248, 250, 252, 0.45)" stroke-width="1.4" />
+            <rect x="3" y="24" width="40" height="17" rx="2" fill="#b45309" opacity="0.82" />
+            <line x1="12" y1="6" x2="12" y2="38" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
+            <line x1="23" y1="6" x2="23" y2="38" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
+            <line x1="34" y1="6" x2="34" y2="38" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
+            <ellipse cx="78" cy="36" rx="20" ry="7" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+          </g>
+
+          <rect x="2" y="2" width="396" height="256" rx="16" fill="none" stroke="url(#goldFoil)" stroke-width="1.5" opacity="0.85" />
+        </svg>
+      `;
+    }
+
+    function renderMafiyaSpecialCard(options = {}) {
+      const { compact = false, showCta = true } = options;
+      const mafiaRole = ROLE_CATALOG.mafiya;
+      return `
+        <div class="mafia-card-frame rounded-3xl p-3.5 sm:p-4 space-y-3 relative overflow-hidden">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-[10px] font-black uppercase tracking-wider text-amber-200">
+                👑 Maxsus Personaj Kartasi
+              </span>
+              <span class="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-[10px] font-extrabold text-rose-200">
+                Mafiya Jamoasi
+              </span>
+            </div>
+            <span class="text-xs font-black text-amber-300">★ LEGEND</span>
+          </div>
+
+          ${renderMafiyaSpecialArtwork(compact)}
+
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h3 class="text-base sm:text-lg font-black text-white tracking-tight">${mafiaRole.emoji} ${escapeAttr(mafiaRole.name)} — Tungi Sindikat</h3>
+              </div>
+              <p class="text-[11px] sm:text-xs text-slate-300 mt-1 leading-relaxed">
+                ${escapeAttr(mafiaRole.shortDesc)} Kechasi Don bilan kelishgan holda nishonni yo‘q qiladi, kunduzi esa o‘zini oddiy shahar aholisidek tutadi.
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 pt-0.5">
+            <div class="px-2.5 py-2 rounded-xl bg-black/45 border border-amber-400/25 text-center">
+              <div class="text-[10px] text-slate-400">Hujum</div>
+              <div class="text-xs font-black text-rose-300">⚔️ 95</div>
+            </div>
+            <div class="px-2.5 py-2 rounded-xl bg-black/45 border border-amber-400/25 text-center">
+              <div class="text-[10px] text-slate-400">Niqoblanish</div>
+              <div class="text-xs font-black text-amber-300">🎭 90</div>
+            </div>
+            <div class="px-2.5 py-2 rounded-xl bg-black/45 border border-amber-400/25 text-center">
+              <div class="text-[10px] text-slate-400">Ta’sir</div>
+              <div class="text-xs font-black text-cyan-300">👑 88</div>
+            </div>
+          </div>
+
+          ${showCta ? `
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <span class="text-[11px] text-amber-200/80 font-semibold">6+ o‘yinchi bo‘lganda avtomatik qo‘shiladi</span>
+              <button type="button" onclick="navigate('roles-list')" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-xs font-extrabold text-amber-200 shrink-0 active:scale-95">
+                Rollar katalogi →
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // DO'KON BUYUMLARI KATALOGI
+    // =========================================================
+    const SHOP_ITEMS = [
+      { id: 'miltiq', name: 'Tungi Miltiq', emoji: '🔫', price: 120, desc: 'Tungi himoya/zarba uchun maxsus jihoz.' },
+      { id: 'aqlli_oq', name: 'Aqlli O‘q', emoji: '🎯', price: 150, desc: 'Aniq nishon olishga yordam beruvchi o‘q.' },
+      { id: 'maska', name: 'Soyabon Maska', emoji: '🎭', price: 90, desc: 'Shaxsingizni yashirish uchun profil bezagi.' },
+      { id: 'qalqon', name: 'Temir Qalqon', emoji: '🛡️', price: 180, desc: 'Qo‘shimcha himoya belgisi.' }
+    ];
+
+    const AVATAR_OPTIONS = ['🕶️', '🕵️', '🕴️', '🎩', '🐺', '🦊', '🦉', '👑', '🎭', '⚡'];
+
+    // =========================================================
+    // YORDAMCHI FUNKSIYALAR
+    // =========================================================
+    function escapeAttr(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 6; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
+    }
+
+    function generateUserNumericId() {
+      const num = Math.floor(100000 + Math.random() * 900000);
+      return `MF-${num}`;
+    }
+
+    function getRegisteredUsersDirectory() {
+      const directory = new Map();
+
+      const baseUsers = [
+        { userId: 'MF-842910', name: 'Soyabon Ustasi', avatar: '🎩', points: 420 },
+        { userId: 'MF-519304', name: 'Tungi Komissar', avatar: '🕵️', points: 360 },
+        { userId: 'MF-307642', name: 'Qora Don', avatar: '🕴️', points: 310 }
+      ];
+
+      baseUsers.forEach(u => {
+        directory.set(u.userId.toUpperCase(), u);
+      });
+
+      if (state?.profile?.userId) {
+        const selfId = String(state.profile.userId).toUpperCase();
+        directory.set(selfId, {
+          userId: selfId,
+          name: state.profile.name || 'Siz',
+          avatar: state.profile.avatar || '🕶️',
+          points: Number(state.profile.points || 0)
+        });
+      }
+
+      (state?.lobby?.participants || []).forEach(p => {
+        if (p?.userId) {
+          const uid = String(p.userId).toUpperCase();
+          if (!directory.has(uid)) {
+            directory.set(uid, {
+              userId: uid,
+              name: p.name || `O‘yinchi ${uid.slice(-3)}`,
+              avatar: p.avatar || '🧑',
+              points: 250
+            });
+          }
+        }
+      });
+
+      (state?.rooms || []).forEach(rm => {
+        (rm?.participants || []).forEach(p => {
+          if (p?.userId) {
+            const uid = String(p.userId).toUpperCase();
+            if (!directory.has(uid)) {
+              directory.set(uid, {
+                userId: uid,
+                name: p.name || `O‘yinchi ${uid.slice(-3)}`,
+                avatar: p.avatar || '🧑',
+                points: 250
+              });
+            }
+          }
+        });
+      });
+
+      return directory;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const palette = {
+        info: 'bg-slate-900/95 border-cyan-400/40 text-cyan-100',
+        success: 'bg-emerald-950/95 border-emerald-400/40 text-emerald-100',
+        warn: 'bg-amber-950/95 border-amber-400/40 text-amber-100',
+        error: 'bg-rose-950/95 border-rose-400/40 text-rose-100'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `px-4 py-2.5 rounded-2xl border text-xs font-semibold shadow-xl backdrop-blur-md transition ${palette[type] || palette.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 2800);
+    }
+
+    function copyText(text) {
+      const clean = String(text ?? '');
+      if (!clean) return;
+      try {
+        const temp = document.createElement('textarea');
+        temp.value = clean;
+        temp.setAttribute('readonly', '');
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+        AudioEngine.success();
+        showToast(`Nusxalandi: ${clean}`, 'success');
+      } catch (_err) {
+        AudioEngine.error();
+        showToast('Nusxalab bo‘lmadi', 'warn');
+      }
+    }
+
+    // =========================================================
+    // HOLAT (STATE), LOCALSTORAGE VA SUPABASE SINXRONIZATSIYA
+    // =========================================================
+    function getDefaultState() {
+      const selfUserId = generateUserNumericId();
+      const tgUser = TelegramBridge.getTgUser();
+      const initialName = tgUser ? tgUser.name : 'Siz';
+
+      return {
+        updatedAt: Date.now(),
+        view: 'home',
+        rulesTab: 'basics',
+        profile: {
+          userId: selfUserId,
+          tgId: tgUser ? tgUser.tgId : '',
+          name: initialName,
+          avatar: '🕶️',
+          points: 250,
+          wins: 0,
+          losses: 0,
+          referrals: 0,
+          friends: [],
+          ownedItems: [],
+          equippedItem: '',
+          history: []
+        },
+        settings: {
+          theme: 'dark',
+          soundEnabled: true,
+          daySeconds: 60
+        },
+        lobby: {
+          roomName: 'Jonli Xona',
+          roomType: 'open',
+          roomPasscode: '',
+          roomCode: generateRoomCode(),
+          participants: [
+            {
+              id: 'user_self',
+              userId: selfUserId,
+              name: initialName,
+              avatar: '🕶️',
+              isHost: true
+            }
+          ]
+        },
+        rooms: [],
+        game: null
+      };
+    }
+
+    function normalizeState(parsed, fallback) {
+      const selfUserId = String(parsed.profile?.userId || fallback.profile.userId);
+      const tgUser = TelegramBridge.getTgUser();
+      const resolvedName = tgUser && (!parsed.profile?.name || parsed.profile.name === 'Siz')
+        ? tgUser.name
+        : (parsed.profile?.name || fallback.profile.name);
+
+      const participants = Array.isArray(parsed.lobby?.participants) && parsed.lobby.participants.length > 0
+        ? parsed.lobby.participants.slice(0, MAX_PLAYERS).map((p, idx) => ({
+            ...p,
+            userId: p.userId || (p.id === 'user_self' || idx === 0 ? selfUserId : generateUserNumericId()),
+            name: (p.id === 'user_self' || idx === 0) ? resolvedName : (p.name || `Ishtirokchi ${idx + 1}`)
+          }))
+        : fallback.lobby.participants;
+
+      return {
+        ...fallback,
+        ...parsed,
+        updatedAt: Number(parsed.updatedAt) || Date.now(),
+        view: typeof parsed.view === 'string' ? parsed.view : 'home',
+        rulesTab: typeof parsed.rulesTab === 'string' ? parsed.rulesTab : 'basics',
+        profile: {
+          ...fallback.profile,
+          ...(parsed.profile || {}),
+          userId: selfUserId,
+          tgId: parsed.profile?.tgId || (tgUser ? tgUser.tgId : ''),
+          name: resolvedName,
+          points: Number.isFinite(Number(parsed.profile?.points)) ? Number(parsed.profile.points) : fallback.profile.points,
+          wins: Number.isFinite(Number(parsed.profile?.wins)) ? Number(parsed.profile.wins) : 0,
+          losses: Number.isFinite(Number(parsed.profile?.losses)) ? Number(parsed.profile.losses) : 0,
+          referrals: Number.isFinite(Number(parsed.profile?.referrals)) ? Number(parsed.profile.referrals) : 0,
+          friends: Array.isArray(parsed.profile?.friends) ? parsed.profile.friends : [],
+          ownedItems: Array.isArray(parsed.profile?.ownedItems) ? parsed.profile.ownedItems : [],
+          history: Array.isArray(parsed.profile?.history) ? parsed.profile.history : []
+        },
+        settings: {
+          ...fallback.settings,
+          ...(parsed.settings || {}),
+          daySeconds: Number.isFinite(Number(parsed.settings?.daySeconds)) ? Number(parsed.settings.daySeconds) : 60
+        },
+        lobby: {
+          ...fallback.lobby,
+          ...(parsed.lobby || {}),
+          roomName: parsed.lobby?.roomName || fallback.lobby.roomName,
+          roomType: parsed.lobby?.roomType === 'closed' ? 'closed' : 'open',
+          roomPasscode: String(parsed.lobby?.roomPasscode || ''),
+          roomCode: parsed.lobby?.roomCode || fallback.lobby.roomCode,
+          participants
+        },
+        rooms: Array.isArray(parsed.rooms) ? parsed.rooms : [],
+        game: parsed.game || null
+      };
+    }
+
+    function loadState() {
+      const fallback = getDefaultState();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return fallback;
+        return normalizeState(parsed, fallback);
+      } catch (_err) {
+        return fallback;
+      }
+    }
+
+    let state = loadState();
+
+    async function pushStateToSupabase(snapshot) {
+      if (!supabaseClient || isRemoteSyncing) return;
+      try {
+        await supabaseClient
+          .from('mafiya_app_state')
+          .upsert({
+            id: SUPABASE_ROW_ID,
+            data: snapshot,
+            updated_at: new Date().toISOString()
+          });
+      } catch (_err) {
+        // Tarmoq xatosi bo'lsa localStorage ishlab turadi
+      }
+    }
+
+    function saveState() {
+      state.updatedAt = Date.now();
+      lastSyncedStamp = state.updatedAt;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_err) {
+        // Storage cheklovini jim o'tkazib yuborish
+      }
+
+      if (supabaseClient && !isRemoteSyncing) {
+        const snapshot = JSON.parse(JSON.stringify(state));
+        clearTimeout(remoteSaveTimer);
+        remoteSaveTimer = setTimeout(() => {
+          pushStateToSupabase(snapshot);
+        }, 180);
+      }
+    }
+
+    async function pullStateFromSupabase() {
+      if (!supabaseClient) return;
+      try {
+        const { data, error } = await supabaseClient
+          .from('mafiya_app_state')
+          .select('data')
+          .eq('id', SUPABASE_ROW_ID)
+          .maybeSingle();
+
+        if (error || !data || !data.data || typeof data.data !== 'object') return;
+        const remoteStamp = Number(data.data.updatedAt) || 0;
+        if (remoteStamp > lastSyncedStamp) {
+          isRemoteSyncing = true;
+          state = normalizeState(data.data, getDefaultState());
+          lastSyncedStamp = remoteStamp;
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (_err) {}
+          isRemoteSyncing = false;
+          render();
+        }
+      } catch (_err) {
+        isRemoteSyncing = false;
+      }
+    }
+
+    function subscribeSupabaseRealtime() {
+      if (!supabaseClient || typeof supabaseClient.channel !== 'function') return;
+      try {
+        supabaseClient
+          .channel('mafiya_app_state_live')
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'mafiya_app_state',
+              filter: `id=eq.${SUPABASE_ROW_ID}`
+            },
+            payload => {
+              const incoming = payload?.new?.data;
+              if (!incoming || typeof incoming !== 'object') return;
+              const remoteStamp = Number(incoming.updatedAt) || 0;
+              if (remoteStamp > lastSyncedStamp) {
+                isRemoteSyncing = true;
+                state = normalizeState(incoming, getDefaultState());
+                lastSyncedStamp = remoteStamp;
+                try {
+                  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                } catch (_err) {}
+                isRemoteSyncing = false;
+                render();
+              }
+            }
+          )
+          .subscribe();
+      } catch (_err) {
+        // Realtime ulanish xatosini jim o'tkazib yuborish
+      }
+    }
+
+    function applyTheme() {
+      if (state?.settings?.theme === 'light') {
+        document.documentElement.classList.remove('dark');
+      } else {
+        document.documentElement.classList.add('dark');
+      }
+    }
+
+    function navigate(nextView) {
+      state.view = String(nextView || 'home');
+      AudioEngine.click();
+      saveState();
+      render();
+    }
+
+    function getRealAppUsersCount() {
+      const uniqueIds = new Set(['user_self']);
+      (state.lobby?.participants || []).forEach(p => {
+        if (p?.id) uniqueIds.add(p.id);
+      });
+      (state.rooms || []).forEach(rm => {
+        (rm?.participants || []).forEach(p => {
+          if (p?.id) uniqueIds.add(p.id);
+        });
+      });
+      return uniqueIds.size;
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function setLobbyRoomType(type) {
+      state.lobby.roomType = type === 'closed' ? 'closed' : 'open';
+      if (state.lobby.roomType === 'open') {
+        state.lobby.roomPasscode = '';
+      }
+      AudioEngine.click();
+      saveState();
+      render();
+    }
+
+    function regenerateLobbyCode() {
+      state.lobby.roomCode = generateRoomCode();
+      AudioEngine.click();
+      saveState();
+      showToast(`Yangi xona kodi: ${state.lobby.roomCode}`, 'info');
+      render();
+    }
+
+    function proceedToVoting() {
+      if (!state.game || state.game.phase !== 'day') return;
+      state.game.phase = 'voting';
+      state.game.log.unshift(`${state.game.round}-kun: Ovoz berish bosqichi boshlandi.`);
+      AudioEngine.click();
+      saveState();
+      render();
+    }
+
+    function joinSpecificRoom(code, providedPasscode = '', customPlayerName = '') {
+      const cleanCode = String(code || '').trim().toUpperCase();
+      if (!cleanCode) {
+        AudioEngine.error();
+        showToast('Xona kodini kiriting', 'warn');
+        return;
+      }
+
+      const rooms = Array.isArray(state.rooms) ? state.rooms : [];
+      let targetRoom = rooms.find(r => String(r.code || '').toUpperCase() === cleanCode);
+
+      if (targetRoom && targetRoom.type === 'closed' && targetRoom.passcode) {
+        const enteredPass = String(providedPasscode || '').trim();
+        if (enteredPass !== String(targetRoom.passcode).trim()) {
+          AudioEngine.error();
+          showToast('Yopiq xona paroli noto‘g‘ri', 'error');
+          return;
+        }
+      }
+
+      if (!targetRoom) {
+        targetRoom = {
+          id: `room_${cleanCode}`,
+          name: `Xona ${cleanCode}`,
+          type: 'open',
+          passcode: '',
+          code: cleanCode,
+          hostName: 'Ishtirokchi',
+          participants: [
+            {
+              id: 'user_self',
+              userId: state.profile?.userId || generateUserNumericId(),
+              name: state.profile?.name || 'Siz',
+              avatar: state.profile?.avatar || '🕶️',
+              isHost: true
+            }
+          ]
+        };
+        rooms.unshift(targetRoom);
+      }
+
+      if (!Array.isArray(targetRoom.participants)) {
+        targetRoom.participants = [];
+      }
+
+      const cleanCustomName = String(customPlayerName || '').trim();
+      const playerId = cleanCustomName
+        ? `user_${cleanCustomName.toLowerCase().replace(/[^a-z0-9_]+/g, '_')}_${targetRoom.participants.length + 1}`
+        : 'user_self';
+      const playerUserId = cleanCustomName
+        ? generateUserNumericId()
+        : (state.profile?.userId || generateUserNumericId());
+      const playerName = cleanCustomName || state.profile?.name || 'Siz';
+      const playerAvatar = cleanCustomName
+        ? AVATAR_OPTIONS[targetRoom.participants.length % AVATAR_OPTIONS.length]
+        : (state.profile?.avatar || '🕶️');
+
+      const alreadyInRoom = targetRoom.participants.some(
+        p => p.id === playerId || String(p.name || '').toLowerCase() === playerName.toLowerCase()
+      );
+
+      if (alreadyInRoom) {
+        AudioEngine.error();
+        showToast(`"${playerName}" allaqachon ushbu xonada mavjud`, 'warn');
+        return;
+      }
+
+      if (targetRoom.participants.length >= MAX_PLAYERS) {
+        AudioEngine.error();
+        showToast(`Xona to‘lgan (maksimal ${MAX_PLAYERS} kishi)`, 'warn');
+        return;
+      }
+
+      targetRoom.participants.push({
+        id: playerId,
+        userId: playerUserId,
+        name: playerName,
+        avatar: playerAvatar,
+        isHost: targetRoom.participants.length === 0
+      });
+
+      state.rooms = rooms.slice(0, 20);
+      state.lobby.roomName = targetRoom.name;
+      state.lobby.roomType = targetRoom.type === 'closed' ? 'closed' : 'open';
+      state.lobby.roomPasscode = targetRoom.passcode || '';
+      state.lobby.roomCode = targetRoom.code;
+      state.lobby.participants = [...targetRoom.participants];
+
+      AudioEngine.success();
+      saveState();
+      showToast(`${playerName} (ID: ${playerUserId}) xonaga qo‘shildi (${targetRoom.participants.length}/${MAX_PLAYERS})`, 'success');
+      navigate('new-game');
+    }
+
+    function joinByEnteredRoomCode() {
+      const input = document.getElementById('join-room-code-input');
+      const passInput = document.getElementById('join-room-pass-input');
+      const nameInput = document.getElementById('join-player-name-input');
+      joinSpecificRoom(input?.value || '', passInput?.value || '', nameInput?.value || '');
+    }
+
+    function removeLobbyParticipant(participantId) {
+      if (!participantId || participantId === 'user_self') return;
+      state.lobby.participants = (state.lobby.participants || []).filter(p => p.id !== participantId);
+      const roomIdx = (state.rooms || []).findIndex(r => r.code === state.lobby.roomCode);
+      if (roomIdx >= 0) {
+        state.rooms[roomIdx].participants = [...state.lobby.participants];
+      }
+      AudioEngine.click();
+      saveState();
+      render();
+    }
+
+    function createRoomInLobby() {
+      const nameInput = document.getElementById('new-room-name-input');
+      const passInput = document.getElementById('new-room-pass-input');
+      const rawName = String(nameInput?.value || state.lobby?.roomName || 'Jonli Xona').trim();
+      const roomName = (rawName || 'Jonli Xona').slice(0, 28);
+      const roomType = state.lobby?.roomType === 'closed' ? 'closed' : 'open';
+      const rawPass = String(passInput?.value ?? state.lobby?.roomPasscode ?? '').trim().slice(0, 16);
+
+      if (roomType === 'closed' && !rawPass) {
+        AudioEngine.error();
+        showToast('Yopiq xona uchun parol/PIN kiriting', 'warn');
+        return;
+      }
+
+      const roomCode = generateRoomCode();
+
+      if (!Array.isArray(state.lobby?.participants) || state.lobby.participants.length === 0) {
+        state.lobby.participants = [{
+          id: 'user_self',
+          userId: state.profile?.userId || generateUserNumericId(),
+          name: state.profile?.name || 'Siz',
+          avatar: state.profile?.avatar || '🕶️',
+          isHost: true
+        }];
+      }
+
+      state.lobby.roomName = roomName;
+      state.lobby.roomType = roomType;
+      state.lobby.roomPasscode = roomType === 'closed' ? rawPass : '';
+      state.lobby.roomCode = roomCode;
+
+      if (!Array.isArray(state.rooms)) {
+        state.rooms = [];
+      }
+
+      const roomRecord = {
+        id: `room_${roomCode}`,
+        name: roomName,
+        type: roomType,
+        passcode: roomType === 'closed' ? rawPass : '',
+        code: roomCode,
+        hostName: state.profile?.name || 'Siz',
+        participants: [...state.lobby.participants]
+      };
+
+      const existingIdx = state.rooms.findIndex(r => r.code === roomCode);
+      if (existingIdx >= 0) {
+        state.rooms[existingIdx] = roomRecord;
+      } else {
+        state.rooms.unshift(roomRecord);
+        state.rooms = state.rooms.slice(0, 20);
+      }
+
+      TelegramBridge.sendDataToBot({
+        action: 'room_created',
+        roomCode,
+        roomName,
+        roomType,
+        hostId: state.profile?.userId
+      });
+
+      AudioEngine.success();
+      saveState();
+      showToast(
+        roomType === 'closed'
+          ? `Yopiq "${roomName}" xonasi yaratildi (${roomCode})`
+          : `Ochiq "${roomName}" xonasi yaratildi (${roomCode})`,
+        'success'
+      );
+      render();
+    }
+
+    function submitDayVote() {
+      const game = state.game;
+      if (!game || game.phase !== 'voting') return;
+
+      const selectEl = document.getElementById('vote-target-select');
+      const targetId = selectEl?.value || '';
+      const allAlive = game.players.filter(p => p.alive);
+      const chosen = allAlive.find(p => p.id === targetId) || allAlive[0];
+
+      if (chosen) {
+        chosen.alive = false;
+        game.log.unshift(`${game.round}-kun ovoz berish: ${chosen.name} (${chosen.roleName}) o‘yindan chiqarildi.`);
+      }
+
+      const winner = checkGameWinner(game);
+      if (winner) {
+        game.phase = 'finished';
+        game.winnerTeam = winner;
+        applyMatchResult(winner);
+        render();
+        return;
+      }
+
+      game.round = (game.round || 1) + 1;
+      game.phase = 'night';
+      game.log.unshift(`${game.round}-tun boshlandi.`);
+      saveState();
+      AudioEngine.click();
+      render();
+    }
+
+    function checkGameWinner(game) {
+      if (!game || !Array.isArray(game.players)) return null;
+      const alive = game.players.filter(p => p.alive);
+      const aliveMafia = alive.filter(p => p.roleTeam === 'mafia').length;
+      const aliveNonMafia = alive.length - aliveMafia;
+
+      if (aliveMafia <= 0) return 'town';
+      if (aliveMafia >= aliveNonMafia) return 'mafia';
+      return null;
+    }
+
+    function applyMatchResult(winnerTeam) {
+      const game = state.game;
+      if (!game || !Array.isArray(game.players)) return;
+      const selfPlayer = game.players.find(p => p.isSelf) || game.players[0];
+      if (!selfPlayer) return;
+
+      const won = selfPlayer.roleTeam === winnerTeam;
+      if (won) {
+        state.profile.wins = (state.profile.wins || 0) + 1;
+        state.profile.points = (state.profile.points || 0) + 30;
+        state.profile.history.unshift({
+          id: Date.now(),
+          result: 'G‘alaba',
+          delta: '+30',
+          role: selfPlayer.roleName,
+          date: new Date().toLocaleDateString('uz-UZ')
+        });
+        showToast('Tabriklaymiz! G‘alaba uchun +30 ball berildi.', 'success');
+      } else {
+        state.profile.losses = (state.profile.losses || 0) + 1;
+        state.profile.points = Math.max(0, (state.profile.points || 0) - 10);
+        state.profile.history.unshift({
+          id: Date.now(),
+          result: 'Mag‘lubiyat',
+          delta: '-10',
+          role: selfPlayer.roleName,
+          date: new Date().toLocaleDateString('uz-UZ')
+        });
+        showToast('Mag‘lubiyat: -10 ball ayirildi.', 'warn');
+      }
+      state.profile.history = state.profile.history.slice(0, 20);
+      saveState();
+    }
+
+    function completeNightAction() {
+      const game = state.game;
+      if (!game || game.phase !== 'night') return;
+
+      const selectEl = document.getElementById('night-target-select');
+      const targetId = selectEl?.value || '';
+      const aliveTargets = game.players.filter(p => p.alive && !p.isSelf);
+      const chosen = aliveTargets.find(p => p.id === targetId) || aliveTargets[0];
+
+      if (chosen) {
+        chosen.alive = false;
+        game.log.unshift(`${game.round}-tun: ${chosen.name} (${chosen.roleName}) tungi hujum qurboni bo‘ldi.`);
+      }
+
+      const winner = checkGameWinner(game);
+      if (winner) {
+        game.phase = 'finished';
+        game.winnerTeam = winner;
+        applyMatchResult(winner);
+        render();
+        return;
+      }
+
+      game.phase = 'day';
+      saveState();
+      AudioEngine.click();
+      render();
+    }
+
+    function startLiveLobbyGame() {
+      const participants = Array.isArray(state.lobby?.participants) ? state.lobby.participants : [];
+      const count = participants.length;
+      if (count < MIN_PLAYERS || count > MAX_PLAYERS) {
+        handleDisabledStartClick();
+        return;
+      }
+
+      const pool = shuffleArray(buildAutomaticRolePool(count));
+      const players = participants.map((p, idx) => {
+        const roleKey = pool[idx] || 'tinch_aholi';
+        const roleObj = ROLE_CATALOG[roleKey] || ROLE_CATALOG.tinch_aholi;
+        return {
+          id: p.id || `p_${idx + 1}`,
+          userId: p.userId || (idx === 0 ? state.profile?.userId : generateUserNumericId()),
+          name: p.name || `Ishtirokchi ${idx + 1}`,
+          avatar: p.avatar || '🧑',
+          isSelf: p.id === 'user_self' || idx === 0,
+          alive: true,
+          roleId: roleObj.id,
+          roleName: roleObj.name,
+          roleTeam: roleObj.team,
+          roleEmoji: roleObj.emoji
+        };
+      });
+
+      state.game = {
+        roomCode: state.lobby.roomCode || generateRoomCode(),
+        round: 1,
+        phase: 'night',
+        winnerTeam: null,
+        players,
+        log: [`1-tun boshlandi. Xonada ${players.length} nafar ishtirokchi bor.`]
+      };
+
+      AudioEngine.success();
+      saveState();
+      navigate('active-game');
+    }
+
+    function handleDisabledStartClick() {
+      const count = Array.isArray(state.lobby?.participants) ? state.lobby.participants.length : 0;
+      AudioEngine.error();
+      showToast(`Kamida ${MIN_PLAYERS} nafar ishtirokchi kerak (hozir ${count} nafar)`, 'warn');
+    }
+
+    function finishGameAndReturn() {
+      state.game = null;
+      saveState();
+      AudioEngine.click();
+      navigate('home');
+    }
+
+    // =========================================================
+    // PROFIL, DO'KON VA SOZLAMALAR FUNKSIYALARI
+    // =========================================================
+    function addReferralFriend() {
+      state.profile.referrals = (state.profile.referrals || 0) + 1;
+      state.profile.points = (state.profile.points || 0) + 150;
+      state.profile.history.unshift({
+        id: Date.now(),
+        result: 'Referal do‘st',
+        delta: '+150',
+        role: 'Taklif bonusi',
+        date: new Date().toLocaleDateString('uz-UZ')
+      });
+      state.profile.history = state.profile.history.slice(0, 20);
+      AudioEngine.success();
+      saveState();
+      showToast('Do‘st taklif qilindi! +150 ball qo‘shildi.', 'success');
+      render();
+    }
+
+    function addFriendById() {
+      const idInput = document.getElementById('friend-id-input');
+      let rawId = String(idInput?.value || '').trim().toUpperCase().replace(/^#/, '');
+      if (!rawId) {
+        AudioEngine.error();
+        showToast('Do‘stingizning ID raqamini kiriting (masalan: MF-842910)', 'warn');
+        return;
+      }
+      if (/^\d{6}$/.test(rawId)) {
+        rawId = `MF-${rawId}`;
+      }
+      if (!/^MF-\d{6}$/.test(rawId)) {
+        AudioEngine.error();
+        showToast('ID formati noto‘g‘ri. Masalan: MF-842910', 'error');
+        return;
+      }
+      if (rawId === String(state.profile?.userId || '').toUpperCase()) {
+        AudioEngine.error();
+        showToast('O‘zingizning ID raqamingizni qo‘sha olmaysiz', 'warn');
+        return;
+      }
+
+      if (!Array.isArray(state.profile.friends)) {
+        state.profile.friends = [];
+      }
+
+      const exists = state.profile.friends.some(f => String(f.userId || '').toUpperCase() === rawId);
+      if (exists) {
+        AudioEngine.error();
+        showToast(`#${rawId} allaqachon do‘stlar ro‘yxatida bor`, 'warn');
+        return;
+      }
+
+      const directory = getRegisteredUsersDirectory();
+      const matchedUser = directory.get(rawId);
+      if (!matchedUser) {
+        AudioEngine.error();
+        showToast(`#${rawId} ID raqamli foydalanuvchi bazada topilmadi!`, 'error');
+        return;
+      }
+
+      state.profile.friends.unshift({
+        userId: matchedUser.userId,
+        name: matchedUser.name,
+        avatar: matchedUser.avatar || '🧑',
+        addedAt: new Date().toLocaleDateString('uz-UZ')
+      });
+
+      AudioEngine.success();
+      saveState();
+      showToast(`${matchedUser.name} (#${matchedUser.userId}) do‘stlarga qo‘shildi!`, 'success');
+      render();
+    }
+
+    function removeFriendById(userId) {
+      const targetId = String(userId || '').toUpperCase();
+      state.profile.friends = (state.profile.friends || []).filter(
+        f => String(f.userId || '').toUpperCase() !== targetId
+      );
+      AudioEngine.click();
+      saveState();
+      showToast('Do‘st ro‘yxatdan o‘chirildi', 'info');
+      render();
+    }
+
+    function inviteFriendToLobby(userId) {
+      const targetId = String(userId || '').toUpperCase();
+      const friend = (state.profile.friends || []).find(
+        f => String(f.userId || '').toUpperCase() === targetId
+      );
+      if (!friend) return;
+
+      if (!Array.isArray(state.lobby?.participants)) {
+        state.lobby.participants = [];
+      }
+
+      const alreadyInLobby = state.lobby.participants.some(
+        p => String(p.userId || '').toUpperCase() === targetId
+      );
+      if (alreadyInLobby) {
+        AudioEngine.error();
+        showToast(`${friend.name} allaqachon kutish xonasida`, 'warn');
+        return;
+      }
+
+      if (state.lobby.participants.length >= MAX_PLAYERS) {
+        AudioEngine.error();
+        showToast(`Xona to‘lgan (maksimal ${MAX_PLAYERS} kishi)`, 'warn');
+        return;
+      }
+
+      state.lobby.participants.push({
+        id: `friend_${targetId}`,
+        userId: friend.userId,
+        name: friend.name,
+        avatar: friend.avatar || '🧑',
+        isHost: false
+      });
+
+      const roomIdx = (state.rooms || []).findIndex(r => r.code === state.lobby.roomCode);
+      if (roomIdx >= 0) {
+        state.rooms[roomIdx].participants = [...state.lobby.participants];
+      }
+
+      AudioEngine.success();
+      saveState();
+      showToast(`${friend.name} (#${friend.userId}) xonaga qo‘shildi!`, 'success');
+      navigate('new-game');
+    }
+
+    function selectProfileAvatar(avatar) {
+      state.profile.avatar = avatar;
+      const selfIdx = state.lobby.participants.findIndex(p => p.id === 'user_self');
+      if (selfIdx >= 0) {
+        state.lobby.participants[selfIdx].avatar = avatar;
+      }
+      AudioEngine.click();
+      saveState();
+      render();
+    }
+
+    function buyShopItem(itemId) {
+      const item = SHOP_ITEMS.find(i => i.id === itemId);
+      if (!item) return;
+
+      if (state.profile.ownedItems.includes(item.id)) {
+        state.profile.equippedItem = item.id;
+        AudioEngine.click();
+        saveState();
+        showToast(`${item.name} tanlandi`, 'info');
+        render();
+        return;
+      }
+
+      if ((state.profile.points || 0) < item.price) {
+        AudioEngine.error();
+        showToast('Ball yetarli emas', 'warn');
+        return;
+      }
+
+      state.profile.points -= item.price;
+      state.profile.ownedItems.push(item.id);
+      state.profile.equippedItem = item.id;
+      AudioEngine.success();
+      saveState();
+      showToast(`${item.name} xarid qilindi!`, 'success');
+      render();
+    }
+
+    function toggleSoundSetting() {
+      state.settings.soundEnabled = !state.settings.soundEnabled;
+      saveState();
+      if (state.settings.soundEnabled) AudioEngine.success();
+      render();
+    }
+
+    function updateDaySeconds(val) {
+      const sec = Math.max(15, Math.min(180, Number(val) || 60));
+      state.settings.daySeconds = sec;
+      saveState();
+      render();
+    }
+
+    function resetAllAppData() {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (_err) {}
+      state = getDefaultState();
+      saveState();
+      showToast('Ma’lumotlar boshlang‘ich holatga qaytarildi', 'info');
+      render();
+    }
+
+    // =========================================================
+    // SAHIFALARNI RENDER QILISH
+    // =========================================================
+    function renderTopHeader(title, subtitle = '', showBack = false, backTarget = 'home') {
+      const cloudBadge = supabaseClient ? 'Supabase Online' : 'Lokal Rejim';
+      const fullSubtitle = subtitle ? `${subtitle} • ${cloudBadge}` : cloudBadge;
+      return `
+        <header class="sticky top-0 z-20 px-3 sm:px-4 py-3 border-b border-white/10 bg-noir-900/90 backdrop-blur-md flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            ${showBack ? `
+              <button onclick="navigate('${escapeAttr(backTarget)}')" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-200 shrink-0 active:scale-95">
+                ← Orqaga
+              </button>
+            ` : ''}
+            <div class="min-w-0">
+              <h1 class="text-sm sm:text-base font-black tracking-tight text-white truncate">${escapeAttr(title)}</h1>
+              <p class="text-[11px] text-slate-400 truncate">${escapeAttr(fullSubtitle)}</p>
+            </div>
+          </div>
+          <div class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-xs font-extrabold text-amber-300 shrink-0">
+            ⭐ ${Number(state.profile?.points || 0)}
+          </div>
+        </header>
+      `;
+    }
+
+    function renderHomeView() {
+      const realUsersCount = getRealAppUsersCount();
+      const openRooms = (Array.isArray(state.rooms) ? state.rooms : []).filter(r => r.type !== 'closed');
+      return `
+        <div class="flex-1 flex flex-col max-w-xl w-full mx-auto">
+          ${renderTopHeader('MAFIYA CLUB', 'The City Never Sleeps')}
+          <main class="p-3 sm:p-4 space-y-3.5 flex-1">
+            <section class="p-4 sm:p-5 rounded-3xl noir-surface space-y-4">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <span class="inline-block px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/30 text-[10px] font-extrabold uppercase tracking-wider text-rose-300">
+                    Jonli Platforma
+                  </span>
+                  <h2 class="text-lg sm:text-2xl font-black text-white mt-1.5 leading-snug">Tungi shahar o‘yinlari</h2>
+                  <p class="text-[11px] sm:text-xs text-slate-400 mt-1">
+                    Faqat real foydalanuvchilar • Avtomatik rollar to‘plami (${MIN_PLAYERS}–${MAX_PLAYERS} kishi)
+                  </p>
+                </div>
+                <div class="text-right shrink-0 px-3 py-2 rounded-2xl bg-noir-900/90 border border-white/10">
+                  <div class="text-[10px] text-slate-400">Ishtirokchilar</div>
+                  <div class="text-base sm:text-lg font-black text-cyan-300">${realUsersCount}</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <button onclick="navigate('new-game')" class="btn-primary-noir w-full py-3.5 px-4 rounded-2xl text-xs sm:text-sm font-extrabold text-white transition active:scale-95">
+                  ➕ Xona yaratish
+                </button>
+                <button onclick="navigate('join-room')" class="w-full py-3.5 px-4 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-xs sm:text-sm font-extrabold text-cyan-200 transition active:scale-95">
+                  🚪 Xonaga qo‘shilish
+                </button>
+              </div>
+            </section>
+
+            <section class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button onclick="navigate('rating')" class="p-3 rounded-2xl noir-surface hover:border-white/20 text-left transition active:scale-95">
+                <div class="text-lg">🏆</div>
+                <div class="text-xs font-extrabold text-white mt-1">Reyting</div>
+                <div class="text-[10px] text-slate-400">Ballar jadvali</div>
+              </button>
+              <button onclick="navigate('profile')" class="p-3 rounded-2xl noir-surface hover:border-white/20 text-left transition active:scale-95">
+                <div class="text-lg">${escapeAttr(state.profile.avatar || '🕶️')}</div>
+                <div class="text-xs font-extrabold text-white mt-1">Profilim</div>
+                <div class="text-[10px] text-cyan-300 font-mono truncate">ID: ${escapeAttr(state.profile.userId)}</div>
+              </button>
+              <button onclick="navigate('friends')" class="p-3 rounded-2xl noir-surface hover:border-white/20 text-left transition active:scale-95">
+                <div class="text-lg">👥</div>
+                <div class="text-xs font-extrabold text-white mt-1">Do‘stlar</div>
+                <div class="text-[10px] text-slate-400">${(state.profile.friends || []).length} nafar do‘st</div>
+              </button>
+              <button onclick="navigate('rules')" class="p-3 rounded-2xl noir-surface hover:border-white/20 text-left transition active:scale-95">
+                <div class="text-lg">📖</div>
+                <div class="text-xs font-extrabold text-white mt-1">Qoidalar</div>
+                <div class="text-[10px] text-slate-400">Qo‘llanma</div>
+              </button>
+            </section>
+
+            <section class="p-3.5 sm:p-4 rounded-2xl noir-surface flex items-center justify-between gap-2.5">
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold text-white truncate">Do‘kon, 24 ta rol katalogi va sozlamalar</div>
+                <div class="text-[11px] text-slate-400 truncate">Jihozlar oling, rollarni ko‘ring yoki vaqtni sozlang</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="navigate('shop')" class="px-2.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-xs font-bold text-amber-200 active:scale-95">
+                  🛍️
+                </button>
+                <button onclick="navigate('roles-list')" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-200 active:scale-95">
+                  Rollar
+                </button>
+                <button onclick="navigate('settings')" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-200 active:scale-95">
+                  ⚙️
+                </button>
+              </div>
+            </section>
+
+            <section class="p-4 rounded-3xl noir-surface space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm">🌐</span>
+                  <h3 class="text-xs sm:text-sm font-black text-white">Ochiq xonalar (${openRooms.length})</h3>
+                </div>
+                <button onclick="navigate('new-game')" class="text-[11px] font-bold text-cyan-300 hover:text-cyan-200">
+                  + Yangi xona
+                </button>
+              </div>
+
+              ${openRooms.length === 0 ? `
+                <div class="p-4 rounded-2xl bg-noir-900/80 border border-white/10 text-center space-y-2">
+                  <p class="text-xs text-slate-400">Hozircha ochiq xonalar yo‘q.</p>
+                  <button onclick="navigate('new-game')" class="px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-xs font-extrabold text-cyan-200 active:scale-95">
+                    🌐 Ochiq xona yaratish
+                  </button>
+                </div>
+              ` : `
+                <div class="space-y-2">
+                  ${openRooms.map(rm => {
+                    const count = Array.isArray(rm.participants) ? rm.participants.length : 0;
+                    return `
+                      <div class="p-3 rounded-2xl bg-noir-900/90 border border-white/10 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-2">
+                            <span class="text-xs font-extrabold text-white truncate">${escapeAttr(rm.name || 'Ochiq xona')}</span>
+                            <span class="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/30 text-[10px] font-extrabold text-emerald-200 shrink-0">
+                              🌐 Ochiq
+                            </span>
+                          </div>
+                          <div class="text-[11px] text-slate-400 mt-0.5">
+                            Kod: <span class="text-cyan-300 font-bold">${escapeAttr(rm.code)}</span> • Ishtirokchilar: <span class="text-white font-bold">${count}/${MAX_PLAYERS}</span>
+                          </div>
+                        </div>
+                        <button onclick="joinSpecificRoom('${escapeAttr(rm.code)}')" class="px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/35 text-xs font-extrabold text-cyan-200 shrink-0 active:scale-95">
+                          Qo‘shilish
+                        </button>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </section>
+          </main>
+        </div>
+      `;
+    }
+
+    function renderNewGameView() {
+      const participants = Array.isArray(state.lobby?.participants) ? state.lobby.participants : [];
+      const count = participants.length;
+      const effectivePoolSize = Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, count));
+      const autoPool = buildAutomaticRolePool(effectivePoolSize);
+      const balance = getRoleBalanceSummary(autoPool);
+      const canStart = count >= MIN_PLAYERS && count <= MAX_PLAYERS;
+      const roomType = state.lobby?.roomType === 'closed' ? 'closed' : 'open';
+
+      return `
+        <div class="flex-1 flex flex-col max-w-2xl w-full mx-auto">
+          ${renderTopHeader('Yangi o‘yin', 'Faqat jonli foydalanuvchilar • 4–25 ishtirokchi', true, 'home')}
+          <div class="p-3 sm:p-4 space-y-3.5 flex-1">
+            <div class="p-4 rounded-2xl noir-surface space-y-3">
+              <div class="text-xs font-extrabold text-white">Xona yaratish</div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onclick="setLobbyRoomType('open')"
+                  class="py-2.5 px-3 rounded-xl border text-xs font-extrabold transition ${
+                    roomType === 'open'
+                      ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                      : 'bg-noir-900 border-white/10 text-slate-400 hover:text-white'
+                  }"
+                >
+                  🌐 Ochiq xona
+                </button>
+                <button
+                  type="button"
+                  onclick="setLobbyRoomType('closed')"
+                  class="py-2.5 px-3 rounded-xl border text-xs font-extrabold transition ${
+                    roomType === 'closed'
+                      ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
+                      : 'bg-noir-900 border-white/10 text-slate-400 hover:text-white'
+                  }"
+                >
+                  🔒 Yopiq xona
+                </button>
+              </div>
+
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="new-room-name-input"
+                  type="text"
+                  maxlength="28"
+                  placeholder="Xona nomi (masalan: Tungi Klub)"
+                  value="${escapeAttr(state.lobby?.roomName || 'Jonli Xona')}"
+                  class="flex-1 px-3.5 py-2.5 rounded-xl bg-noir-900 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-cyan-400"
+                />
+                <button
+                  type="button"
+                  onclick="createRoomInLobby()"
+                  class="btn-primary-noir px-4 py-2.5 rounded-xl text-xs font-extrabold text-white shrink-0 active:scale-95"
+                >
+                  ➕ Xona yaratish
+                </button>
+              </div>
+
+              ${roomType === 'closed' ? `
+                <div class="space-y-1">
+                  <label for="new-room-pass-input" class="block text-[11px] font-bold text-rose-200">
+                    Yopiq xona paroli / PIN-kodi
+                  </label>
+                  <input
+                    id="new-room-pass-input"
+                    type="text"
+                    maxlength="16"
+                    placeholder="Masalan: 7777"
+                    value="${escapeAttr(state.lobby?.roomPasscode || '')}"
+                    oninput="state.lobby.roomPasscode = this.value.trim(); saveState();"
+                    class="w-full px-3.5 py-2 rounded-xl bg-noir-900 border border-rose-400/35 text-xs font-bold text-white focus:outline-none focus:border-rose-400"
+                  />
+                </div>
+              ` : ''}
+
+              <div class="flex items-center justify-between gap-2 pt-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-extrabold text-white">Xona kodi</span>
+                  <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${
+                    roomType === 'closed'
+                      ? 'bg-rose-500/20 text-rose-200 border border-rose-400/30'
+                      : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
+                  }">
+                    ${roomType === 'closed' ? '🔒 Yopiq' : '🌐 Ochiq'}
+                  </span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="regenerateLobbyCode()" class="px-2.5 py-1 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-slate-200">
+                    🔄 Yangi
+                  </button>
+                  <button onclick="copyText('${escapeAttr(state.lobby.roomCode)}')" class="px-2.5 py-1 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-xs font-extrabold text-cyan-200">
+                    🔑 ${escapeAttr(state.lobby.roomCode)} (Nusxa)
+                  </button>
+                </div>
+              </div>
+              <p class="text-[11px] text-slate-400">
+                Foydalanuvchilar xonaga qo‘shilganda o‘yinchilar soni avtomatik oshadi va rollar soniga qarab balanslanadi (${MIN_PLAYERS}–${MAX_PLAYERS}).
+              </p>
+              <div class="flex items-center justify-between pt-1">
+                <span class="text-xs font-bold text-slate-300">Hozirgi ishtirokchilar:</span>
+                <span class="px-2.5 py-1 rounded-xl text-xs font-extrabold ${canStart ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">
+                  ${count} / ${MAX_PLAYERS}
+                </span>
+              </div>
+              <div class="space-y-1.5">
+                ${participants.map((p, idx) => `
+                  <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-noir-900 border border-white/10 text-xs gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="font-bold text-white truncate">${p.avatar || '🧑'} ${escapeAttr(p.name)}</span>
+                      <span class="px-1.5 py-0.5 rounded bg-cyan-500/10 border border-cyan-400/25 text-[10px] font-mono font-bold text-cyan-300 shrink-0">
+                        #${escapeAttr(p.userId || 'MF-100001')}
+                      </span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="text-[10px] font-bold text-slate-400">${idx === 0 || p.isHost ? 'Yaratuvchi' : 'Jonli o‘yinchi'}</span>
+                      ${idx > 0 && !p.isHost ? `
+                        <button type="button" onclick="removeLobbyParticipant('${escapeAttr(p.id)}')" class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 hover:bg-rose-500/25">✕</button>
+                      ` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl noir-surface space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-white">Balanslangan rollar to‘plami (${autoPool.length} kishi uchun)</span>
+                <button onclick="navigate('roles-list')" class="text-[11px] font-bold text-cyan-300 shrink-0">Barcha 24 rol →</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                <span class="px-2 py-0.5 rounded-lg bg-rose-500/15 border border-rose-400/30 text-rose-200">🕴️ Mafiya: ${balance.mafia}</span>
+                <span class="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-200">🏙️ Shahar: ${balance.town}</span>
+                ${balance.neutral > 0 ? `<span class="px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-200">🔪 Neytral: ${balance.neutral}</span>` : ''}
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${autoPool.map(rk => {
+                  const r = ROLE_CATALOG[rk] || ROLE_CATALOG.tinch_aholi;
+                  return `<span class="px-2.5 py-1 rounded-xl bg-noir-900 border border-white/10 text-[11px] font-semibold text-slate-200">${r.emoji} ${escapeAttr(r.name)}</span>`;
+                }).join('')}
+              </div>
+            </div>
+
+            ${!canStart ? `
+              <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-[11px] font-semibold text-amber-200 text-center">
+                O‘yinni boshlash uchun kamida ${MIN_PLAYERS} nafar ishtirokchi kerak (hozir ${count} nafar). Xona kodini ulashib, o‘yinchilar yig‘ilishini kuting.
+              </div>
+            ` : ''}
+
+            <button
+              type="button"
+              ${canStart ? 'onclick="startLiveLobbyGame()"' : 'disabled aria-disabled="true" onclick="handleDisabledStartClick()"'}
+              class="btn-primary-noir w-full py-3.5 rounded-2xl text-xs font-extrabold text-white transition ${
+                canStart
+                  ? 'active:scale-95 cursor-pointer'
+                  : 'opacity-40 cursor-not-allowed grayscale'
+              }"
+            >
+              ${canStart ? `⚔️ O‘yinni boshlash (${count} kishi)` : `🔒 O‘yinni boshlash (${count}/${MIN_PLAYERS} kishi)`}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderJoinRoomView() {
+      const rooms = Array.isArray(state.rooms) ? state.rooms : [];
+      return `
+        <div class="flex-1 flex flex-col max-w-2xl w-full mx-auto">
+          ${renderTopHeader('Xonaga qo‘shilish', 'Kod orqali yoki faol xonaga ulaning', true, 'home')}
+          <div class="p-3 sm:p-4 space-y-4 flex-1">
+            <div class="p-4 rounded-2xl noir-surface space-y-3">
+              <div class="text-xs font-extrabold text-white">Xona kodi orqali qo‘shilish</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  id="join-room-code-input"
+                  type="text"
+                  maxlength="8"
+                  placeholder="Xona kodi (masalan: A7K3M9)"
+                  class="px-3.5 py-2.5 rounded-xl bg-noir-900 border border-white/15 text-xs font-mono font-bold uppercase text-white focus:outline-none focus:border-cyan-400"
+                />
+                <input
+                  id="join-room-pass-input"
+                  type="text"
+                  maxlength="16"
+                  placeholder="Parol (yopiq xona uchun)"
+                  class="px-3.5 py-2.5 rounded-xl bg-noir-900 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-cyan-400"
+                />
+                <input
+                  id="join-player-name-input"
+                  type="text"
+                  maxlength="24"
+                  placeholder="Ismingiz (ixtiyoriy)"
+                  class="px-3.5 py-2.5 rounded-xl bg-noir-900 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+              <button onclick="joinByEnteredRoomCode()" class="btn-primary-noir w-full py-2.5 rounded-xl text-xs font-extrabold text-white active:scale-95">
+                🚪 Xonaga kirish
+              </button>
+            </div>
+
+            <div class="p-4 rounded-2xl noir-surface space-y-3">
+              <div class="text-xs font-extrabold text-white">Bazada mavjud ID raqam orqali do‘st qo‘shish</div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="friend-id-input"
+                  type="text"
+                  maxlength="12"
+                  placeholder="Do‘st ID raqami (masalan: MF-842910)"
+                  class="flex-1 px-3.5 py-2.5 rounded-xl bg-noir-900 border border-white/15 text-xs font-mono font-bold uppercase text-white focus:outline-none focus:border-cyan-400"
+                />
+                <button onclick="addFriendById()" class="btn-primary-noir px-5 py-2.5 rounded-xl text-xs font-extrabold text-white shrink-0 active:scale-95">
+                  ➕ Qo‘shish
+                </button>
+              </div>
+              <p class="text-[11px] text-slate-400">
+                Faqat bazada ro‘yxatdan o‘tgan haqiqiy ID raqamlar qabul qilinadi.
+              </p>
+            </div>
+
+            <div class="space-y-2">
+              <div class="text-xs font-extrabold text-slate-300">Faol jonli xonalar (${rooms.length})</div>
+              ${rooms.length === 0 ? `
+                <div class="p-5 rounded-2xl noir-surface text-center text-xs text-slate-400">
+                  Hozircha faol xonalar yo‘q. Kod kiriting yoki yangi xona yarating.
+                </div>
+              ` : rooms.map(rm => {
+                const isClosed = rm.type === 'closed';
+                return `
+                  <div class="p-3.5 rounded-2xl noir-surface flex items-center justify-between gap-3">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs font-extrabold text-white">${escapeAttr(rm.name || 'Xona')}</span>
+                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${
+                          isClosed
+                            ? 'bg-rose-500/20 text-rose-200 border border-rose-400/30'
+                            : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
+                        }">
+                          ${isClosed ? '🔒 Yopiq' : '🌐 Ochiq'}
+                        </span>
+                      </div>
+                      <div class="text-[11px] text-slate-400 mt-0.5">Kod: <span class="text-cyan-300 font-bold">${escapeAttr(rm.code)}</span> • ${(rm.participants || []).length}/${MAX_PLAYERS}</div>
+                    </div>
+                    <button onclick="joinSpecificRoom('${escapeAttr(rm.code)}', document.getElementById('join-room-pass-input')?.value || '', document.getElementById('join-player-name-input')?.value || '')" class="px-3 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/35 text-xs font-bold text-cyan-200 shrink-0">
+                      Qo‘shilish
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRatingView() {
+      const leaders = [
+        { userId: state.profile.userId, name: state.profile.name, avatar: state.profile.avatar, points: state.profile.points, isSelf: true },
+        { userId: 'MF-842910', name: 'Soyabon Ustasi', avatar: '🎩', points: 420, isSelf: false },
+        { userId: 'MF-519304', name: 'Tungi Komissar', avatar: '🕵️', points: 360, isSelf: false },
+        { userId: 'MF-307642', name: 'Qora Don', avatar: '🕴️', points: 310, isSelf: false }
+      ].sort((a, b) => b.points - a.points);
+
+      return `
+        <div class="flex-1 flex flex-col max-w-2xl w-full mx-auto">
+          ${renderTopHeader('Reyting jadvali', 'Eng yuqori ball to‘plagan o‘yinchilar', true, 'home')}
+          <div class="p-4 space-y-2.5 flex-1">
+            ${leaders.map((item, idx) => `
+              <div class="p-3.5 rounded-2xl noir-surface flex items-center justify-between ${item.isSelf ? 'border-cyan-400/40' : ''}">
+                <div class="flex items-center gap-3">
+                  <span class="w-6 text-center text-xs font-black text-slate-400">#${idx + 1}</span>
+                  <span class="text-lg">${escapeAttr(item.avatar)}</span>
+                  <div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-xs font-extrabold text-white">${escapeAttr(item.name)} ${item.isSelf ? '(Siz)' : ''}</span>
+                      <span class="text-[10px] font-mono text-cyan-300">#${escapeAttr(item.userId)}</span>
+                    </div>
+                    <div class="text-[10px] text-slate-400">G‘alabalar: ${item.isSelf ? state.profile.wins : '—'}</div>
+                  </div>
+                </div>
+                <span class="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-400/30 text-xs font-black text-amber-300">
+                  ${Number(item.points)} ball
+                </span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderProfileView() {
+      const p = state.profile;
+      return `
+        <div class="flex-1 flex flex-col max-w-2xl w-full mx-auto">
+          ${renderTopHeader('Profilim', `ID: #${p.userId}`, true, 'home')}
+          <div class="p-4 space-y-4 flex-1">
+            <div class="p-4 rounded-2xl noir-surface space-y-3">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-12 h-12 rounded-2xl bg-noir-900 border border-white/10 flex items-center justify-center text-2xl shrink-0">
+                    ${escapeAttr(p.avatar || '🕶️')}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-sm font-black text-white truncate">${escapeAttr(p.name)}</div>
+                    <div class="text-[11px] text-slate-400">
+                      G‘alaba: <span class="text-emerald-300 font-bold">${p.wins}</span> • Mag‘lubiyat: <span class="text-rose-300 font-bold">${p.losses}</span> • Do‘stlar: <span class="text-cyan-300 font-bold">${p.referrals}</span>
+                    </div>
+                  </div>
+                </div>
+                <button onclick="copyText('${escapeAttr(p.userId)}')" class="px-2.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-[11px] font-mono font-extrabold text-cyan-200 shrink-0 active:scale-95">
+                  🆔 #${escapeAttr(p.userId)}
+                </button>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                ${AVATAR_OPTIONS.map(av => `
+                  <button onclick="selectProfileAvatar('${escapeAttr(av)}')" class="w-9 h-9 rounded-xl border text-base flex items-center justify-center ${p.avatar === av ? 'bg-rose-500/20 border-rose-400' : 'bg-noir-900 border-white/10'}">
+                    ${escapeAttr(av)}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl noir-surface flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-extrabold text-white">Do‘st taklif qilish (+150 ball)</div>
+                <div class="text-[11px] text-slate-400">Taklif qilingan do‘stlar: ${p.referrals} nafar</div>
+              </div>
+              <button onclick="addReferralFriend()" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-xs font-extrabold text-emerald-200 shrink-0">
+                +150 Ball
+              </button>
+            </div>
+
+            <div class="p-4 rounded-2xl noir-surface space-y-2">
+              <div class="text-xs font-extrabold text-white">Oxirgi o‘yinlar tarixi</div>
+              ${p.history.length === 0 ? `
+                <p class="text-xs text-slate-400">Hali o‘yin tarixi yo‘q.</p>
+              ` : p.history.map(h => `
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-noir-900 border border-white/10 text-xs">
+                  <span>${escapeAttr(h.result)} • <span class="text-slate-400">${escapeAttr(h.role)}</span></span>
+                  <span class="font-extrabold ${String(h.delta).startsWith('+') ? 'text-emerald-300' : 'text-rose-300'}">${escapeAttr(h.delta)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderFriendsView() {
+      const friends = Array.isArray(state.profile?.friends) ? state.profile.friends : [];
+      return `
+        <div class="flex-1 flex flex-col max-w-2xl w-full mx-auto">
+          ${renderTopHeader('Do‘stlar', `Jami ${friends.length} nafar do‘st`, true, 'home')}
+          <div class="p-3 sm:p-4 space-y-4 flex-1">
+            <div class="p-4 rounded-2xl noir-surface flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-[11px] text-slate-400">Sizning shaxsiy ID raqamingiz</div>
+                <div class="text-sm sm:text-base font-mono font-black text-cyan-300 mt-0.5">#${escapeAttr(state.profile.userId)}</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Do‘stlaringizga shu ID raqamni yuboring</div>
+              </div>
+              <button onclick="copyText('${escapeAttr(state.profile.userId)}')" class="px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-xs font-extrabold text-cyan-200 shrink-0 active:scale-95">
+                📋 ID nusxalash
+              </button>
+            </div>
+
+            <div class="p-4 rounded-2xl noir-surface space-y-3">
+              <div class="text-xs font-extrabold text-white">ID raqam orqali do‘st qo‘shish</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  id="friend-id-input"
+                  type="text"
+                  maxlength="12"
+                  placeholder="Do‘st ID raqami (masalan: MF-842910)"
+                  class="px-3.5 py-2.5 rounded-xl bg-noir-900 border border-white/15 text-xs font-mono font-bold uppercase text-white focus:outline-none focus:border-cyan-400"
+                />
+                <input
+                  id="friend-name-input"
+                  type="text"
+                  maxlength="24"
+                  placeholder="Do‘st ismi (ixtiyoriy)"
+                  class="px-3.5 py-2.5 rounded-xl bg-noir-900 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+              <button onclick="addFriendById()" class="btn-primary-noir w-full py-2.5 rounded-xl text-xs font-extrabold text-white active:scale-95">
+                ➕ Do‘stlar ro‘yxatiga qo‘shish
+              </button>
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-slate-300">Mening do‘stlarim (${friends.length})</span>
+                <span class="text-[11px] text-slate-400">Xonaga to‘g‘ridan-to‘g‘ri qo‘shish mumkin</span>
+              </div>
+
+              ${friends.length === 0 ? `
+                <div class="p-5 rounded-2xl noir-surface text-center space-y-1.5">
+                  <div class="text-xs font-bold text-slate-300">Hozircha do‘stlar ro‘yxati bo‘sh</div>
+                  <p class="text-[11px] text-slate-400">Yuqoridagi maydonga do‘stingizning ID raqamini (masalan: MF-842910) kiritib qo‘shing.</p>
+                </div>
+              ` : friends.map(fr => `
+                <div class="p-3.5 rounded-2xl noir-surface flex items-center justify-between gap-2.5">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-noir-900 border border-white/10 flex items-center justify-center text-lg shrink-0">
+                      ${escapeAttr(fr.avatar || '🧑')}
+                    </div>
+                    <div class="min-w-0">
+                      <div class="text-xs font-extrabold text-white truncate">${escapeAttr(fr.name)}</div>
+                      <div class="text-[11px] font-mono text-cyan-300">#${escapeAttr(fr.userId)}</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="inviteFriendToLobby('${escapeAttr(fr.userId)}')" class="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-[11px] font-extrabold text-emerald-200 active:scale-95">
+                      ➕ Xonaga
+                    </button>
+                    <button onclick="removeFriendById('${escapeAttr(fr.userId)}')" class="px-2.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-[11px] font-bold text-rose-300 active:scale-95" title="O‘chirish">
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRulesView() {
+      return `
+        <div class="flex-1 flex flex-col max-w-2xl w-full mx-auto">
+          ${renderTopHeader('Qoidalar', 'Asosiy tamoyillar va ballar tizimi', true, 'home')}
+          <div class="p-4 space-y-3 flex-1">
+            <div class="p-4 rounded-2xl noir-surface space-y-2 text-xs text-slate-300 leading-relaxed">
+              <h2 class="text-sm font-black text-white">1. O‘yin jarayoni</h2>
+              <p>O‘yin <b>Tun</b> va <b>Kunduz</b> bosqichlaridan iborat. Kechasi maxfiy rollar harakat qiladi, kunduzi esa ishtirokchilar muhokama qilib, shubhali shaxsga ovoz beradi.</p>
+            </div>
+            <div class="p-4 rounded-2xl noir-surface space-y-2 text-xs text-slate-300 leading-relaxed">
+              <h2 class="text-sm font-black text-white">2. Ishtirokchilar va rollar</h2>
+              <p>Xonada <b>${MIN_PLAYERS} dan ${MAX_PLAYERS} nafargacha</b> jonli foydalanuvchi qatnashadi. Rollar to‘plami ishtirokchilar soniga qarab avtomatik shakllanadi.</p>
+            </div>
+            <div class="p-4 rounded-2xl noir-surface space-y-2 text-xs text-slate-300 leading-relaxed">
+              <h2 class="text-sm font-black text-white">3. Ballar hisobi</h2>
+              <p>• G‘alaba uchun: <b class="text-emerald-300">+30 ball</b></p>
+              <p>• Mag‘lubiyat uchun: <b class="text-rose-300">-10 ball</b></p>
+              <p>• Do‘st taklifi uchun: <b class="text-cyan-300">+150 ball</b></p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRolesListView() {
+      const list = Object.values(ROLE_CATALOG);
+      return `
+        <div class="flex-1 flex flex-col max-w-2xl w-full mx-auto">
+          ${renderTopHeader('Rollar katalogi', `Jami ${list.length} ta rol`, true, 'home')}
+          <div class="p-4 space-y-4 flex-1">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${list.map(r => `
+                <div class="p-3.5 rounded-2xl noir-surface space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-white">${r.emoji} ${escapeAttr(r.name)}</span>
+                    <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-lg bg-white/5 text-slate-300">${escapeAttr(r.team)}</span>
+                  </div>
+                  <p class="text-[11px] text-slate-400 leading-snug">${escapeAttr(r.shortDesc)}</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderShopView() {
+      return `
+        <div class="flex-1 flex flex-col max-w-2xl w-full mx-auto">
+          ${renderTopHeader('Do‘kon', 'Ballar evaziga jihozlar oling', true, 'home')}
+          <div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+            ${SHOP_ITEMS.map(item => {
+              const owned = state.profile.ownedItems.includes(item.id);
+              const equipped = state.profile.equippedItem === item.id;
+              return `
+                <div class="p-4 rounded-2xl noir-surface flex flex-col justify-between gap-3">
+                  <div>
+                    <div class="flex items-center justify-between">
+                      <span class="text-sm font-black text-white">${item.emoji} ${escapeAttr(item.name)}</span>
+                      <span class="text-xs font-extrabold text-amber-300">${item.price} ⭐</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">${escapeAttr(item.desc)}</p>
+                  </div>
+                  <button onclick="buyShopItem('${escapeAttr(item.id)}')" class="w-full py-2 rounded-xl text-xs font-extrabold border transition ${
+                    equipped
+                      ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                      : owned
+                        ? 'bg-cyan-500/15 border-cyan-400/35 text-cyan-200'
+                        : 'bg-white/10 hover:bg-white/15 border-white/15 text-white'
+                  }">
+                    ${equipped ? '✓ Tanlangan' : owned ? 'Tanlash' : 'Sotib olish'}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSettingsView() {
+      return `
+        <div class="flex-1 flex flex-col max-w-2xl w-full mx-auto">
+          ${renderTopHeader('Sozlamalar', 'Ovoz, vaqt va ma’lumotlar', true, 'home')}
+          <div class="p-4 space-y-3 flex-1">
+            <div class="p-4 rounded-2xl noir-surface flex items-center justify-between">
+              <div>
+                <div class="text-xs font-extrabold text-white">Ovoz effektlari</div>
+                <div class="text-[11px] text-slate-400">Tugma va o‘yin signallari</div>
+              </div>
+              <button onclick="toggleSoundSetting()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border ${
+                state.settings.soundEnabled
+                  ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                  : 'bg-white/5 border-white/15 text-slate-400'
+              }">
+                ${state.settings.soundEnabled ? 'Yoqilgan' : 'O‘chirilgan'}
+              </button>
+            </div>
+
+            <div class="p-4 rounded-2xl noir-surface space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="day-seconds-range" class="text-xs font-extrabold text-white">Kunduzgi muhokama vaqti</label>
+                <span class="text-xs font-extrabold text-cyan-300">${state.settings.daySeconds} soniya</span>
+              </div>
+              <input
+                id="day-seconds-range"
+                type="range"
+                min="15"
+                max="180"
+                step="5"
+                value="${Number(state.settings.daySeconds) || 60}"
+                onchange="updateDaySeconds(this.value)"
+                class="w-full accent-rose-500"
+              />
+            </div>
+
+            <div class="p-4 rounded-2xl noir-surface flex items-center justify-between">
+              <div>
+                <div class="text-xs font-extrabold text-rose-300">Ma’lumotlarni tiklash</div>
+                <div class="text-[11px] text-slate-400">Barcha saqlangan holatni boshiga qaytaradi</div>
+              </div>
+              <button onclick="resetAllAppData()" class="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-xs font-extrabold text-rose-200">
+                Tiklash
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderActiveGameView() {
+      const game = state.game;
+      if (!game) {
+        return renderNewGameView();
+      }
+
+      const selfPlayer = game.players.find(p => p.isSelf) || game.players[0];
+      const aliveTargets = game.players.filter(p => p.alive && !p.isSelf);
+      const allAlive = game.players.filter(p => p.alive);
+      const isMafiaFamily = selfPlayer.roleTeam === 'mafia';
+
+      return `
+        <div class="flex-1 flex flex-col max-w-2xl w-full mx-auto">
+          ${renderTopHeader(`Xona: ${game.roomCode}`, `${game.round}-bosqich • ${game.phase.toUpperCase()}`, false)}
+          <div class="p-4 space-y-4 flex-1">
+            ${isMafiaFamily ? renderMafiyaSpecialCard({ compact: true, showCta: false }) : ''}
+
+            <div class="p-4 rounded-2xl noir-surface flex items-center justify-between">
+              <div>
+                <div class="text-[11px] text-slate-400">Sizning rolingiz</div>
+                <div class="text-base font-black text-white">${selfPlayer.roleEmoji} ${escapeAttr(selfPlayer.roleName)}</div>
+              </div>
+              <span class="px-3 py-1 rounded-xl text-xs font-extrabold ${selfPlayer.alive ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
+                ${selfPlayer.alive ? 'O‘yinda' : 'Chiqgan'}
+              </span>
+            </div>
+
+            ${game.phase === 'night' ? `
+              <div class="p-4 rounded-2xl noir-surface space-y-3">
+                <div class="text-xs font-extrabold text-cyan-300">🌙 Tungi bosqich</div>
+                <p class="text-xs text-slate-300">Tungi harakat uchun ishtirokchini tanlang va bosqichni yakunlang.</p>
+                <select id="night-target-select" class="w-full px-3 py-2.5 rounded-xl bg-noir-900 border border-white/15 text-xs font-bold text-white">
+                  ${aliveTargets.map(t => `<option value="${escapeAttr(t.id)}">${escapeAttr(t.avatar)} ${escapeAttr(t.name)}</option>`).join('')}
+                </select>
+                <button onclick="completeNightAction()" class="btn-primary-noir w-full py-3 rounded-2xl text-xs font-extrabold text-white">
+                  Tunni yakunlash →
+                </button>
+              </div>
+            ` : ''}
+
+            ${game.phase === 'day' ? `
+              <div class="p-4 rounded-2xl noir-surface space-y-3">
+                <div class="text-xs font-extrabold text-amber-300">☀️ Kunduzgi muhokama (${state.settings.daySeconds}s)</div>
+                <p class="text-xs text-slate-300">Ishtirokchilar o‘z fikrlarini bildiradi. Muhokama tugagach ovoz berishga o‘ting.</p>
+                <button onclick="proceedToVoting()" class="w-full py-3 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-xs font-extrabold text-cyan-200">
+                  Ovoz berishga o‘tish →
+                </button>
+              </div>
+            ` : ''}
+
+            ${game.phase === 'voting' ? `
+              <div class="p-4 rounded-2xl noir-surface space-y-3">
+                <div class="text-xs font-extrabold text-rose-300">🗳️ Ovoz berish bosqichi</div>
+                <select id="vote-target-select" class="w-full px-3 py-2.5 rounded-xl bg-noir-900 border border-white/15 text-xs font-bold text-white">
+                  ${allAlive.map(t => `<option value="${escapeAttr(t.id)}">${escapeAttr(t.avatar)} ${escapeAttr(t.name)}</option>`).join('')}
+                </select>
+                <button onclick="submitDayVote()" class="btn-primary-noir w-full py-3 rounded-2xl text-xs font-extrabold text-white">
+                  Ovozni tasdiqlash
+                </button>
+              </div>
+            ` : ''}
+
+            ${game.phase === 'finished' ? `
+              <div class="p-5 rounded-2xl noir-surface space-y-3 text-center">
+                <div class="text-lg font-black text-white">
+                  ${game.winnerTeam === 'mafia' ? '🕴️ Mafiya g‘alaba qozondi!' : '🏙️ Shahar g‘alaba qozondi!'}
+                </div>
+                <button onclick="finishGameAndReturn()" class="btn-primary-noir w-full py-3 rounded-2xl text-xs font-extrabold text-white">
+                  Bosh sahifaga qaytish
+                </button>
+              </div>
+            ` : ''}
+
+            <div class="p-4 rounded-2xl noir-surface space-y-2">
+              <div class="text-xs font-extrabold text-white">Ishtirokchilar (${allAlive.length}/${game.players.length} tirik)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                ${game.players.map(pl => `
+                  <div class="px-3 py-2 rounded-xl bg-noir-900 border border-white/10 text-xs flex items-center justify-between gap-2 ${pl.alive ? '' : 'opacity-45 line-through'}">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="truncate">${escapeAttr(pl.avatar)} ${escapeAttr(pl.name)}</span>
+                      <span class="text-[10px] font-mono text-cyan-300 shrink-0">#${escapeAttr(pl.userId || 'MF-100001')}</span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 shrink-0">${pl.alive ? 'Tirik' : 'Chiqgan'}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl noir-surface space-y-1.5">
+              <div class="text-xs font-extrabold text-white">Voqealar jurnali</div>
+              ${game.log.slice(0, 6).map(entry => `
+                <div class="text-[11px] text-slate-300">${escapeAttr(entry)}</div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // ASOSIY RENDER FUNKSIYASI
+    // =========================================================
+    function render() {
+      applyTheme();
+      const appEl = document.getElementById('app');
+      if (!appEl) return;
+
+      try {
+        let html = '';
+        switch (state.view) {
+          case 'new-game':
+            html = renderNewGameView();
+            break;
+          case 'join-room':
+            html = renderJoinRoomView();
+            break;
+          case 'rating':
+            html = renderRatingView();
+            break;
+          case 'profile':
+            html = renderProfileView();
+            break;
+          case 'friends':
+            html = renderFriendsView();
+            break;
+          case 'rules':
+            html = renderRulesView();
+            break;
+          case 'roles-list':
+            html = renderRolesListView();
+            break;
+          case 'shop':
+            html = renderShopView();
+            break;
+          case 'settings':
+            html = renderSettingsView();
+            break;
+          case 'active-game':
+            html = renderActiveGameView();
+            break;
+          case 'home':
+          default:
+            html = renderHomeView();
+            break;
+        }
+        appEl.innerHTML = html;
+      } catch (_err) {
+        appEl.innerHTML = `
+          <div class="min-h-screen flex items-center justify-center p-4">
+            <div class="max-w-sm w-full p-5 rounded-2xl noir-surface text-center space-y-3">
+              <div class="text-sm font-black text-white">Sahifani ko‘rsatishda xatolik yuz berdi</div>
+              <button onclick="resetAllAppData()" class="btn-primary-noir w-full py-2.5 rounded-xl text-xs font-extrabold text-white">
+                Dasturni tiklash
+              </button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      TelegramBridge.init();
+      render();
+
+      const startRoom = TelegramBridge.getStartRoomCode();
+      if (startRoom) {
+        joinSpecificRoom(startRoom);
+      }
+
+      if (supabaseClient) {
+        pullStateFromSupabase();
+        subscribeSupabaseRealtime();
+      }
+    });
+  </script>
+</body>
+</html>
